@@ -1,5 +1,7 @@
-import { addLog, db, getProduct, getSettings, nowIso } from "./db.js";
+import { addLog, db, getProduct, nowIso } from "./db.js";
+import { getMallRecord } from "./malls.js";
 import { mediaPublicPayload } from "./media.js";
+import { getSupplier } from "./suppliers.js";
 
 function joinUrl(base, path) {
   const b = String(base || "").replace(/\/+$/, "");
@@ -92,18 +94,38 @@ export function toMallPayload(rawProduct) {
       specs: product.details?.specs || [],
       moq: product.details?.moq ?? null,
       mallProductId: product.mall_product_id || null,
+      mallId: product.mall_id || null,
     },
   };
 }
 
-export async function pushProductToMall(id) {
-  const settings = getSettings();
-  if (!settings.mallApiBaseUrl) {
-    const err = new Error("未配置商城 API 地址");
-    err.status = 400;
-    throw err;
-  }
+function fail(message, status = 400) {
+  const err = new Error(message);
+  err.status = status;
+  throw err;
+}
 
+export function resolveProductMall(product, mallId) {
+  if (mallId) {
+    const mall = getMallRecord(mallId);
+    if (!mall) fail("指定的同步商城不存在");
+    if (!mall.enabled) fail(`商城「${mall.name}」已停用`);
+    if (!mall.api_base_url) fail(`商城「${mall.name}」未配置 API 地址`);
+    const supplier = product?.supplier_id ? getSupplier(product.supplier_id) : null;
+    return { supplier, mall };
+  }
+  if (!product?.supplier_id) fail("商品未关联供应商，无法确定同步商城");
+  const supplier = getSupplier(product.supplier_id);
+  if (!supplier) fail("商品关联的供应商不存在");
+  if (!supplier.mall_id) fail(`供应商「${supplier.name}」还没有指定商城`);
+  const mall = getMallRecord(supplier.mall_id);
+  if (!mall) fail(`供应商「${supplier.name}」绑定的商城不存在`);
+  if (!mall.enabled) fail(`商城「${mall.name}」已停用`);
+  if (!mall.api_base_url) fail(`商城「${mall.name}」未配置 API 地址`);
+  return { supplier, mall };
+}
+
+export async function pushProductToMall(id, { mallId } = {}) {
   const product = getProduct(id);
   if (!product) {
     const err = new Error("product not found");
@@ -111,18 +133,23 @@ export async function pushProductToMall(id) {
     throw err;
   }
 
-  const isUpdate = Boolean(product.mall_product_id);
+  const { mall } = resolveProductMall(product, mallId);
+  const sameMall = !product.mall_id || Number(product.mall_id) === Number(mall.id);
+  const isUpdate = Boolean(product.mall_product_id) && sameMall;
   const path = isUpdate
-    ? settings.mallUpdatePath || settings.mallSyncPath
-    : settings.mallSyncPath || "/api/products/import";
-  const endpoint = joinUrl(settings.mallApiBaseUrl, path);
-  const payload = toMallPayload(product);
+    ? mall.update_path || mall.sync_path
+    : mall.sync_path || "/api/products/import";
+  const endpoint = joinUrl(mall.api_base_url, path);
+  const payload = toMallPayload({
+    ...product,
+    mall_product_id: isUpdate ? product.mall_product_id : null,
+  });
 
   try {
     const { response, data, text } = await mallFetch(endpoint, {
       method: "POST",
       body: payload,
-      apiKey: settings.mallApiKey,
+      apiKey: mall.api_key,
     });
 
     if (!response.ok) {
@@ -131,8 +158,8 @@ export async function pushProductToMall(id) {
         productId: id,
         type: "mall",
         ok: false,
-        message,
-        detail: { status: response.status, data },
+        message: `${mall.name}: ${message}`,
+        detail: { mallId: mall.id, status: response.status, data },
       });
       db.prepare(`UPDATE products SET status='error', updated_at=? WHERE id=?`).run(
         nowIso(),
@@ -142,31 +169,38 @@ export async function pushProductToMall(id) {
     }
 
     const rawMallId =
-      data?.id || data?.productId || data?.mallProductId || product.mall_product_id || null;
+      data?.id ||
+      data?.productId ||
+      data?.mallProductId ||
+      (isUpdate ? product.mall_product_id : null) ||
+      null;
     const mallNumber = Number(rawMallId);
-    const mallId = Number.isFinite(mallNumber) && mallNumber > 0
+    const mallProductId = Number.isFinite(mallNumber) && mallNumber > 0
       ? String(Math.trunc(mallNumber))
       : rawMallId
         ? String(rawMallId)
-        : null;
+        : isUpdate
+          ? product.mall_product_id
+          : null;
     const ts = nowIso();
     db.prepare(
       `UPDATE products SET
-        mall_product_id = COALESCE(?, mall_product_id),
+        mall_product_id = ?,
+        mall_id = ?,
         status = 'synced',
         last_mall_sync_at = ?,
         price_changed = 0,
         stock_changed = 0,
         updated_at = ?
       WHERE id = ?`
-    ).run(mallId, ts, ts, id);
+    ).run(mallProductId, mall.id, ts, ts, id);
 
     addLog({
       productId: id,
       type: "mall",
       ok: true,
-      message: isUpdate ? "已更新到商城" : "已推送到商城",
-      detail: { mallId, data },
+      message: isUpdate ? `已更新到 ${mall.name}` : `已推送到 ${mall.name}`,
+      detail: { mallId: mall.id, mallProductId, data },
     });
 
     return { ok: true, product: getProduct(id), data };
@@ -175,7 +209,73 @@ export async function pushProductToMall(id) {
       productId: id,
       type: "mall",
       ok: false,
-      message: err.message || String(err),
+      message: `${mall.name}: ${err.message || String(err)}`,
+      detail: { mallId: mall.id },
+    });
+    return { ok: false, error: err.message || String(err) };
+  }
+}
+
+export async function pushProductPriceToMall(id, { mallId } = {}) {
+  const product = getProduct(id);
+  if (!product) {
+    const err = new Error("product not found");
+    err.status = 404;
+    throw err;
+  }
+  if (!product.mall_product_id) return { ok: true, skipped: true };
+  if (product.sell_price == null || !Number.isFinite(Number(product.sell_price))) {
+    return { ok: false, error: "售价为空，无法同步到商城" };
+  }
+
+  const { mall } = resolveProductMall(product, mallId || product.mall_id);
+  const endpoint = joinUrl(mall.api_base_url, mall.update_path || "/api/products/update");
+  const payload = {
+    priceOnly: true,
+    product: {
+      mallProductId: product.mall_product_id,
+      price: Number(product.sell_price),
+      sourcePrice: product.source_price,
+    },
+  };
+
+  try {
+    const { response, data, text } = await mallFetch(endpoint, {
+      method: "POST",
+      body: payload,
+      apiKey: mall.api_key,
+    });
+    if (!response.ok) {
+      const message = data?.message || data?.error || text || `HTTP ${response.status}`;
+      addLog({
+        productId: id,
+        type: "mall",
+        ok: false,
+        message: `${mall.name}: 售价同步失败 ${message}`,
+        detail: { mallId: mall.id, status: response.status, priceOnly: true },
+      });
+      return { ok: false, error: message, data };
+    }
+
+    const ts = nowIso();
+    db.prepare(
+      `UPDATE products SET last_mall_sync_at=?, price_changed=0, updated_at=? WHERE id=?`
+    ).run(ts, ts, id);
+    addLog({
+      productId: id,
+      type: "mall",
+      ok: true,
+      message: `已同步售价到 ${mall.name}`,
+      detail: { mallId: mall.id, mallProductId: product.mall_product_id, sellPrice: product.sell_price, priceOnly: true },
+    });
+    return { ok: true, product: getProduct(id), data };
+  } catch (err) {
+    addLog({
+      productId: id,
+      type: "mall",
+      ok: false,
+      message: `${mall.name}: 售价同步失败 ${err.message || String(err)}`,
+      detail: { mallId: mall.id, priceOnly: true },
     });
     return { ok: false, error: err.message || String(err) };
   }
@@ -184,10 +284,19 @@ export async function pushProductToMall(id) {
 export async function pushChangedToMall(limit = 50) {
   const rows = db
     .prepare(
-      `SELECT id FROM products
-       WHERE status != 'paused'
-         AND (price_changed = 1 OR stock_changed = 1 OR status = 'ready' OR mall_product_id IS NULL)
-       ORDER BY updated_at DESC
+      `SELECT p.id FROM products p
+       JOIN suppliers s ON s.id = p.supplier_id
+       JOIN malls m ON m.id = s.mall_id AND m.enabled = 1
+       WHERE p.status != 'paused'
+         AND (
+           p.price_changed = 1
+           OR p.stock_changed = 1
+           OR p.status = 'ready'
+           OR p.mall_product_id IS NULL
+           OR p.mall_id IS NULL
+           OR p.mall_id != s.mall_id
+         )
+       ORDER BY p.updated_at DESC
        LIMIT ?`
     )
     .all(limit);
@@ -199,20 +308,86 @@ export async function pushChangedToMall(limit = 50) {
   return { count: results.length, results };
 }
 
-export async function testMallConnection() {
-  const settings = getSettings();
-  if (!settings.mallApiBaseUrl) {
+export async function pushProductsToMall(ids, { mallId } = {}) {
+  const uniqueIds = [...new Set((ids || []).map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))];
+  if (!uniqueIds.length) fail("请选择要推送的商品");
+  if (uniqueIds.length > 100) fail("一次最多推送 100 个商品");
+
+  const results = [];
+  for (const id of uniqueIds) {
+    try {
+      results.push({ id, ...(await pushProductToMall(id, { mallId })) });
+    } catch (err) {
+      results.push({ id, ok: false, error: err.message || String(err) });
+    }
+  }
+  const okCount = results.filter((item) => item.ok).length;
+  return {
+    count: results.length,
+    okCount,
+    failCount: results.length - okCount,
+    results,
+  };
+}
+
+export async function pushSupplierToMall(supplierId, { limit = 0 } = {}) {
+  const supplier = getSupplier(supplierId);
+  if (!supplier) fail("供应商不存在", 404);
+  if (!supplier.mall_id) fail(`供应商「${supplier.name}」还没有指定商城`);
+  const mall = getMallRecord(supplier.mall_id);
+  if (!mall) fail(`供应商「${supplier.name}」绑定的商城不存在`);
+  if (!mall.enabled) fail(`商城「${mall.name}」已停用`);
+
+  const size = Math.max(0, Number(limit) || 0);
+  const rows = size
+    ? db
+        .prepare(
+          `SELECT id FROM products
+           WHERE supplier_id = ? AND status != 'paused'
+           ORDER BY updated_at DESC
+           LIMIT ?`
+        )
+        .all(supplier.id, size)
+    : db
+        .prepare(
+          `SELECT id FROM products
+           WHERE supplier_id = ? AND status != 'paused'
+           ORDER BY updated_at DESC`
+        )
+        .all(supplier.id);
+
+  const results = [];
+  for (const row of rows) {
+    results.push({ id: row.id, ...(await pushProductToMall(row.id)) });
+  }
+  const okCount = results.filter((item) => item.ok).length;
+  return {
+    supplierId: supplier.id,
+    mallId: mall.id,
+    mallName: mall.name,
+    count: results.length,
+    okCount,
+    failCount: results.length - okCount,
+    results,
+  };
+}
+
+export async function testMallConnection(mallId) {
+  const mall = mallId ? getMallRecord(mallId) : db.prepare(`SELECT * FROM malls WHERE enabled = 1 ORDER BY id ASC LIMIT 1`).get();
+  if (!mall?.api_base_url) {
     return { ok: false, error: "未配置商城 API" };
   }
   try {
-    const endpoint = joinUrl(settings.mallApiBaseUrl, "/api/health");
+    const endpoint = joinUrl(mall.api_base_url, "/api/health");
     const { response, text } = await mallFetch(endpoint, {
       method: "GET",
-      apiKey: settings.mallApiKey,
+      apiKey: mall.api_key,
     });
     return {
       ok: response.ok,
       status: response.status,
+      mallId: mall.id,
+      mallName: mall.name,
       body: text.slice(0, 300),
       error: response.ok ? undefined : `HTTP ${response.status}`,
     };

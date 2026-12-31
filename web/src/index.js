@@ -27,9 +27,19 @@ import {
 } from "./collect.js";
 import {
   pushChangedToMall,
+  pushProductPriceToMall,
   pushProductToMall,
+  pushProductsToMall,
+  pushSupplierToMall,
   testMallConnection,
 } from "./mall-sync.js";
+import {
+  createMall,
+  deleteMall,
+  listMalls,
+  migrateLegacyMallSettings,
+  updateMall,
+} from "./malls.js";
 import {
   applyRefreshData,
   refreshProductById,
@@ -108,6 +118,44 @@ app.post("/api/settings/recalc-prices", auth, (_req, res) => {
 
 app.post("/api/settings/test-mall", auth, async (_req, res) => {
   res.json(await testMallConnection());
+});
+
+app.get("/api/malls", auth, (_req, res) => {
+  res.json({ ok: true, items: listMalls() });
+});
+
+app.post("/api/malls", auth, (req, res) => {
+  try {
+    const mall = createMall(req.body || {});
+    addLog({ type: "mall", ok: true, message: `添加商城：${mall.name}`, detail: { id: mall.id } });
+    res.json({ ok: true, mall });
+  } catch (err) {
+    res.status(err.status || 500).json({ ok: false, error: err.message });
+  }
+});
+
+app.patch("/api/malls/:id", auth, (req, res) => {
+  try {
+    const mall = updateMall(req.params.id, req.body || {});
+    addLog({ type: "mall", ok: true, message: `更新商城：${mall.name}`, detail: { id: mall.id } });
+    res.json({ ok: true, mall });
+  } catch (err) {
+    res.status(err.status || 500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete("/api/malls/:id", auth, (req, res) => {
+  try {
+    const result = deleteMall(req.params.id);
+    addLog({ type: "mall", ok: true, message: "删除商城", detail: result });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(err.status || 500).json({ ok: false, error: err.message });
+  }
+});
+
+app.post("/api/malls/:id/test", auth, async (req, res) => {
+  res.json(await testMallConnection(req.params.id));
 });
 
 /** 扩展采集：先入库本地库 */
@@ -319,9 +367,26 @@ app.delete("/api/products/:id", auth, (req, res) => {
   }
 });
 
+app.post("/api/products/batch-push", auth, async (req, res) => {
+  try {
+    const result = await pushProductsToMall(req.body?.ids || [], {
+      mallId: req.body?.mallId || req.body?.mall_id,
+    });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(err.status || 500).json({ ok: false, error: err.message });
+  }
+});
+
 app.post("/api/products/:id/push-mall", auth, async (req, res) => {
-  const result = await pushProductToMall(req.params.id);
-  res.status(result.ok ? 200 : 400).json(result);
+  try {
+    const result = await pushProductToMall(req.params.id, {
+      mallId: req.body?.mallId || req.body?.mall_id,
+    });
+    res.status(result.ok ? 200 : 400).json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({ ok: false, error: err.message });
+  }
 });
 
 app.post("/api/products/:id/refresh", auth, async (req, res) => {
@@ -336,6 +401,10 @@ app.post("/api/products/:id/refresh-data", auth, async (req, res) => {
       source: req.body?.source || "extension",
     });
     const settings = getSettings();
+    let mallPrice = null;
+    if (applied.product?.mall_product_id) {
+      mallPrice = await pushProductPriceToMall(req.params.id);
+    }
     if (
       settings.autoPushMallOnChange &&
       (applied.priceChanged || applied.stockChanged) &&
@@ -343,7 +412,7 @@ app.post("/api/products/:id/refresh-data", auth, async (req, res) => {
     ) {
       await pushProductToMall(req.params.id);
     }
-    res.json({ ok: true, ...applied });
+    res.json({ ok: true, ...applied, product: getProduct(req.params.id), mallPrice });
   } catch (err) {
     res.status(err.status || 500).json({ ok: false, error: err.message });
   }
@@ -352,6 +421,17 @@ app.post("/api/products/:id/refresh-data", auth, async (req, res) => {
 app.post("/api/mall/push-changed", auth, async (req, res) => {
   const result = await pushChangedToMall(Number(req.body?.limit) || 50);
   res.json({ ok: true, ...result });
+});
+
+app.post("/api/suppliers/:id/push-mall", auth, async (req, res) => {
+  try {
+    const result = await pushSupplierToMall(req.params.id, {
+      limit: Number(req.body?.limit) || 0,
+    });
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(err.status || 500).json({ ok: false, error: err.message });
+  }
 });
 
 app.post("/api/refresh/run", auth, async (req, res) => {
@@ -428,6 +508,7 @@ app.use((req, res, next) => {
 });
 
 backfillSuppliersFromProducts();
+migrateLegacyMallSettings();
 seedExampleDetailRules();
 reapplyAllSupplierDetailRules();
 backfillMissingSuppliers()

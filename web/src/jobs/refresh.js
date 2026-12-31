@@ -7,7 +7,7 @@ import {
   productsDueForRefresh,
 } from "../db.js";
 import { calcSellPrice, effectiveStock, resolvePricingBase } from "../pricing.js";
-import { pushProductToMall } from "../mall-sync.js";
+import { pushProductPriceToMall, pushProductToMall } from "../mall-sync.js";
 import { fetchAlibabaOfferPrices } from "../collect.js";
 
 /**
@@ -275,6 +275,11 @@ export async function refreshProductById(id) {
 
   const applied = applyRefreshData(id, snapshot, { source: "server-fetch" });
   const settings = getSettings();
+  let mallPrice = null;
+
+  if (applied.product?.mall_product_id) {
+    mallPrice = await pushProductPriceToMall(id);
+  }
 
   if (
     settings.autoPushMallOnChange &&
@@ -284,7 +289,7 @@ export async function refreshProductById(id) {
     await pushProductToMall(id);
   }
 
-  return { ok: true, ...applied };
+  return { ok: true, ...applied, product: getProduct(id), mallPrice };
 }
 
 export async function runDueRefresh({ kind = "both", limit = 20 } = {}) {

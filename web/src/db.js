@@ -96,6 +96,18 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_suppliers_name ON suppliers(name);
   CREATE INDEX IF NOT EXISTS idx_suppliers_platform ON suppliers(platform);
+
+  CREATE TABLE IF NOT EXISTS malls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    api_base_url TEXT NOT NULL,
+    api_key TEXT DEFAULT '',
+    sync_path TEXT DEFAULT '/api/products/import',
+    update_path TEXT DEFAULT '/api/products/update',
+    enabled INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
 `);
 
 // 兼容升级：详情扩展字段
@@ -119,6 +131,18 @@ try {
 
 try {
   db.exec(`ALTER TABLE suppliers ADD COLUMN detail_rules_json TEXT DEFAULT '{}'`);
+} catch {
+  // column may already exist
+}
+
+try {
+  db.exec(`ALTER TABLE suppliers ADD COLUMN mall_id INTEGER`);
+} catch {
+  // column may already exist
+}
+
+try {
+  db.exec(`ALTER TABLE products ADD COLUMN mall_id INTEGER`);
 } catch {
   // column may already exist
 }
@@ -417,7 +441,7 @@ export function listLogs({
   page = 1,
   pageSize = 20,
 } = {}) {
-  const size = Math.max(1, Number(pageSize) || Number(limit) || 20);
+  const size = Math.min(100, Math.max(1, Number(pageSize) || Number(limit) || 20));
   const current = Math.max(1, Number(page) || 1);
   const offset = (current - 1) * size;
   const whereSql = type ? "WHERE type = ?" : "";
@@ -544,17 +568,19 @@ export function listProducts({
     .prepare(`SELECT COUNT(*) AS c FROM products ${whereSql}`)
     .get(...params).c;
 
-  const offset = Math.max(0, (Number(page) - 1) * Number(pageSize));
+  const size = Math.min(100, Math.max(1, Number(pageSize) || 20));
+  const current = Math.max(1, Number(page) || 1);
+  const offset = Math.max(0, (current - 1) * size);
   const rows = db
     .prepare(
       `SELECT * FROM products ${whereSql}
-       ORDER BY updated_at DESC
+       ORDER BY id DESC
        LIMIT ? OFFSET ?`
     )
-    .all(...params, Number(pageSize), offset)
+    .all(...params, size, offset)
     .map(hydrateProductRow);
 
-  return { total, page: Number(page), pageSize: Number(pageSize), items: rows };
+  return { total, page: current, pageSize: size, items: rows };
 }
 
 export function listAllProducts({
@@ -568,7 +594,7 @@ export function listAllProducts({
   return db
     .prepare(
       `SELECT * FROM products ${whereSql}
-       ORDER BY updated_at DESC`
+       ORDER BY id DESC`
     )
     .all(...params)
     .map(hydrateProductRow);

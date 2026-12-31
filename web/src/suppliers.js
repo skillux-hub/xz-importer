@@ -1,6 +1,7 @@
 import { addLog, db, nowIso, parseDetails, toId } from "./db.js";
 import { offerStoreFromJson } from "./alibaba-detail.js";
 import { assertDetailRules, parseDetailRules } from "./detail-rules.js";
+import { defaultMallIdForNewSupplier, getMallRecord } from "./malls.js";
 
 const ALLMATCH_PREVIOUS_PATTERNS = [
   "H9b7cd37d7e244e99b08997d45ae3d5f1r[\\s\\S]*",
@@ -30,9 +31,23 @@ function hydrateSupplier(row, productCount) {
   if (!row) return null;
   return {
     ...row,
+    mall_id: row.mall_id || null,
+    mall_name: row.mall_name || "",
     product_count: productCount ?? row.product_count ?? 0,
     detail_rules: parseDetailRules(row.detail_rules_json),
   };
+}
+
+function resolveMallId(value, { fallback = null } = {}) {
+  if (value === undefined) return fallback;
+  if (value === null || value === "") return null;
+  const mallId = toId(value);
+  if (!mallId || !getMallRecord(mallId)) {
+    const err = new Error("指定的商城不存在");
+    err.status = 400;
+    throw err;
+  }
+  return mallId;
 }
 
 function incomingDetailRules(input = {}) {
@@ -45,7 +60,14 @@ function incomingDetailRules(input = {}) {
 export function getSupplier(id) {
   const supplierId = toId(id);
   if (!supplierId) return null;
-  const row = db.prepare(`SELECT * FROM suppliers WHERE id = ?`).get(supplierId);
+  const row = db
+    .prepare(
+      `SELECT s.*, m.name AS mall_name
+       FROM suppliers s
+       LEFT JOIN malls m ON m.id = s.mall_id
+       WHERE s.id = ?`
+    )
+    .get(supplierId);
   if (!row) return null;
   const productCount = db
     .prepare(`SELECT COUNT(*) AS c FROM products WHERE supplier_id = ?`)
@@ -126,10 +148,13 @@ export function upsertSupplier(input = {}, { log = false } = {}) {
     return getSupplier(existing.id);
   }
 
+  const mallId = resolveMallId(input.mall_id ?? input.mallId, {
+    fallback: defaultMallIdForNewSupplier(),
+  });
   const inserted = db.prepare(
-    `INSERT INTO suppliers(name, platform, shop_url, subdomain, source_id, notes, detail_rules_json, created_at, updated_at)
-     VALUES(?,?,?,?,?,?,?,?,?)`
-  ).run(name, platform, shopUrl, subdomain, sourceId, notes, detailRulesJson || "{}", ts, ts);
+    `INSERT INTO suppliers(name, platform, shop_url, subdomain, source_id, notes, detail_rules_json, mall_id, created_at, updated_at)
+     VALUES(?,?,?,?,?,?,?,?,?,?)`
+  ).run(name, platform, shopUrl, subdomain, sourceId, notes, detailRulesJson || "{}", mallId, ts, ts);
   const id = Number(inserted.lastInsertRowid);
 
   if (log) {
@@ -187,13 +212,22 @@ export function updateSupplier(id, patch = {}) {
       patch.detail_rules_json ??
       existing.detail_rules,
   });
+  if (Object.prototype.hasOwnProperty.call(patch, "mall_id") || Object.prototype.hasOwnProperty.call(patch, "mallId")) {
+    const mallId = resolveMallId(patch.mall_id ?? patch.mallId);
+    db.prepare(`UPDATE suppliers SET mall_id = ?, updated_at = ? WHERE id = ?`).run(
+      mallId,
+      nowIso(),
+      next.id
+    );
+  }
+  const saved = getSupplier(next.id);
   addLog({
     type: "supplier",
     ok: true,
-    message: `更新供应商：${next.name}`,
-    detail: { id },
+    message: `更新供应商：${saved.name}`,
+    detail: { id, mallId: saved.mall_id },
   });
-  return next;
+  return saved;
 }
 
 export function deleteSupplier(id) {
@@ -223,24 +257,26 @@ export function listSuppliers({
   const where = [];
   const params = [];
   if (q) {
-    where.push(`(name LIKE ? OR shop_url LIKE ? OR subdomain LIKE ? OR source_id LIKE ? OR notes LIKE ?)`);
+    where.push(`(s.name LIKE ? OR s.shop_url LIKE ? OR s.subdomain LIKE ? OR s.source_id LIKE ? OR s.notes LIKE ?)`);
     const like = `%${q}%`;
     params.push(like, like, like, like, like);
   }
   if (platform) {
-    where.push(`platform = ?`);
+    where.push(`s.platform = ?`);
     params.push(platform);
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  const total = db.prepare(`SELECT COUNT(*) AS c FROM suppliers ${whereSql}`).get(...params).c;
-  const size = Math.max(1, Number(pageSize) || 20);
+  const total = db.prepare(`SELECT COUNT(*) AS c FROM suppliers s ${whereSql}`).get(...params).c;
+  const size = Math.min(100, Math.max(1, Number(pageSize) || 20));
   const current = Math.max(1, Number(page) || 1);
   const offset = (current - 1) * size;
   const items = db
     .prepare(
       `SELECT s.*,
+        m.name AS mall_name,
         (SELECT COUNT(*) FROM products p WHERE p.supplier_id = s.id) AS product_count
        FROM suppliers s
+       LEFT JOIN malls m ON m.id = s.mall_id
        ${whereSql}
        ORDER BY s.updated_at DESC
        LIMIT ? OFFSET ?`
