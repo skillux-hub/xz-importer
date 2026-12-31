@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Xuzhi Importer 设置</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Xuzhi Importer 扩展设置</h1>
+      <p class="lead">
+        扩展负责采集；数据先写入<strong>本地商品库</strong>。加价、运费、库存同步、推商城请在网页后台配置：
+        <a href="http://localhost:8787" target="_blank" rel="noreferrer">http://localhost:8787</a>
+      </p>
+
+      <form id="settings-form">
+        <label>
+          <span>本地库 API 地址</span>
+          <input id="apiBaseUrl" type="url" placeholder="http://localhost:8787" required />
+        </label>
+
+        <label>
+          <span>采集入库路径</span>
+          <input id="syncPath" type="text" placeholder="/api/collect" />
+        </label>
+
+        <label>
+          <span>本地库 API Key（若后台开启）</span>
+          <input id="apiKey" type="password" placeholder="可选" autocomplete="off" />
+        </label>
+
+        <label class="checkbox">
+          <input id="autoOpenPanel" type="checkbox" checked />
+          <span>在支持站点显示采集浮层</span>
+        </label>
+
+        <div class="actions">
+          <button type="submit" class="primary">保存设置</button>
+          <button type="button" id="btn-test" class="secondary">测试连接</button>
+        </div>
+      </form>
+
+      <p id="message"></p>
+
+      <section class="doc">
+        <h2>推荐流程</h2>
+        <pre>1. 启动本地库：cd web && npm start
+2. 打开后台 http://localhost:8787 配置规则/商城
+3. 列表勾选 → 点扩展图标 Bulk Import；或点 Add 单独采集
+4. 采集进度在扩展 Popup 中显示 Importing...</pre>
+      </section>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

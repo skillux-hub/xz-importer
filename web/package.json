@@ -1,0 +1,14 @@
+{
+  "name": "mallsync-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MallSync 本地商品库：采集入库、规则算价、价格库存同步、推送商城",
+  "scripts": {
+    "start": "node --experimental-sqlite src/index.js",
+    "dev": "node --experimental-sqlite --watch src/index.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}

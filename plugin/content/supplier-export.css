@@ -1,0 +1,107 @@
+#mallsync-supplier-panel {
+  position: fixed !important;
+  right: 18px !important;
+  bottom: 18px !important;
+  z-index: 2147483646 !important;
+  width: 280px !important;
+  background: #fff !important;
+  color: #111827 !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 14px !important;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18) !important;
+  font: 13px/1.45 "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif !important;
+  overflow: hidden !important;
+}
+
+#mallsync-supplier-panel * {
+  box-sizing: border-box !important;
+}
+
+#mallsync-supplier-panel header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 10px 12px !important;
+  background: #0f766e !important;
+  color: #fff !important;
+}
+
+#mallsync-supplier-panel header strong {
+  font-size: 14px !important;
+}
+
+#mallsync-supplier-fold {
+  border: 0 !important;
+  background: transparent !important;
+  color: #fff !important;
+  font-size: 18px !important;
+  cursor: pointer !important;
+  line-height: 1 !important;
+}
+
+#mallsync-supplier-panel .body {
+  padding: 12px !important;
+  display: grid !important;
+  gap: 8px !important;
+}
+
+#mallsync-supplier-panel.folded .body {
+  display: none !important;
+}
+
+#mallsync-supplier-panel .name {
+  margin: 0 !important;
+  font-weight: 700 !important;
+}
+
+#mallsync-supplier-panel .meta,
+#mallsync-supplier-panel .status {
+  margin: 0 !important;
+  color: #6b7280 !important;
+  font-size: 12px !important;
+}
+
+#mallsync-supplier-panel .status[data-kind="ok"] {
+  color: #047857 !important;
+}
+
+#mallsync-supplier-panel .status[data-kind="warn"] {
+  color: #b45309 !important;
+}
+
+#mallsync-supplier-panel .status[data-kind="error"] {
+  color: #b91c1c !important;
+}
+
+#mallsync-supplier-panel .btns {
+  display: grid !important;
+  gap: 6px !important;
+}
+
+#mallsync-supplier-panel button {
+  border: 1px solid #d1d5db !important;
+  background: #f9fafb !important;
+  color: #111827 !important;
+  border-radius: 8px !important;
+  padding: 8px 10px !important;
+  cursor: pointer !important;
+  font: inherit !important;
+}
+
+#mallsync-supplier-panel button.primary {
+  background: #0f766e !important;
+  border-color: #0f766e !important;
+  color: #fff !important;
+  font-weight: 700 !important;
+}
+
+#mallsync-supplier-panel button:disabled {
+  opacity: 0.55 !important;
+  cursor: not-allowed !important;
+}
+
+#mallsync-supplier-stop {
+  background: #fef2f2 !important;
+  border-color: #fecaca !important;
+  color: #b91c1c !important;
+}

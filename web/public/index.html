@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Xuzhi Importer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true">
+      <symbol id="icon-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+      <symbol id="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 20h16"/></symbol>
+      <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M7 7l1 13h8l1-13"/></symbol>
+      <symbol id="icon-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+      <symbol id="icon-package" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 9-4 9 4-9 4-9-4Z"/><path d="M3 8v8l9 4 9-4V8"/><path d="M12 12v8"/></symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+      <symbol id="icon-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17l9-10"/></symbol>
+      <symbol id="icon-calc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8 12h2M12 12h2M16 12h0.01M8 16h2M12 16h2M16 16h0.01"/></symbol>
+      <symbol id="icon-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3"/><path d="M15 7V3"/><path d="M8 7h8v4a4 4 0 0 1-8 0Z"/><path d="M12 15v6"/></symbol>
+      <symbol id="icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7Z"/></symbol>
+      <symbol id="icon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="icon-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></symbol>
+      <symbol id="icon-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+    </svg>
+    <div class="layout">
+      <header class="topbar">
+        <button
+          type="button"
+          id="btn-menu-toggle"
+          class="menu-toggle"
+          aria-label="打开菜单"
+          aria-expanded="false"
+          aria-controls="app-sidebar"
+        >
+          <svg class="icon-menu" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h10" />
+          </svg>
+          <svg class="icon-close" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+        <div class="topbar-brand">
+          <div class="brand-mark" aria-hidden="true">XZ</div>
+          <div class="brand-text">
+            <strong>Xuzhi</strong>
+            <strong>Importer</strong>
+          </div>
+        </div>
+      </header>
+
+      <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+      <aside id="app-sidebar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">XZ</div>
+          <div class="brand-text">
+            <strong>Xuzhi</strong>
+            <strong>Importer</strong>
+          </div>
+        </div>
+        <nav>
+          <button data-tab="dashboard" class="active">总览</button>
+          <button data-tab="products">商品</button>
+          <button data-tab="suppliers">供应商</button>
+          <button data-tab="rules">同步规则</button>
+          <button data-tab="mall">商城对接</button>
+          <button data-tab="logs">日志</button>
+        </nav>
+        <div class="aside-foot">
+          <a href="/api/health" target="_blank">API Health</a>
+        </div>
+      </aside>
+
+      <main>
+        <section id="tab-dashboard" class="tab active">
+          <header class="page-head">
+            <div>
+              <h1>运营总览</h1>
+              <p>先采集入库，维护原链接；定期同步价格/库存，再推送到商城。</p>
+            </div>
+            <div class="actions">
+              <button id="btn-refresh-dashboard" class="secondary icon-btn" title="刷新" aria-label="刷新">
+                <svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+              </button>
+              <button id="btn-run-refresh" class="secondary icon-btn" title="立即刷新到期项" aria-label="立即刷新到期项">
+                <svg class="icon" aria-hidden="true"><use href="#icon-play"></use></svg>
+              </button>
+              <button id="btn-push-changed" class="primary icon-btn" title="推送变更到商城" aria-label="推送变更到商城">
+                <svg class="icon" aria-hidden="true"><use href="#icon-upload"></use></svg>
+              </button>
+            </div>
+          </header>
+          <div class="stat-grid" id="stat-grid"></div>
+        </section>
+
+        <section id="tab-products" class="tab">
+          <header class="page-head">
+            <div>
+              <h1>商品库</h1>
+              <p>保留平台原链接，支持手工改价、改库存、推送商城。</p>
+            </div>
+            <div class="actions">
+              <button id="btn-refresh-products" class="secondary icon-btn" title="刷新" aria-label="刷新">
+                <svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+              </button>
+              <button id="btn-export-products" class="secondary icon-btn" title="导出 CSV" aria-label="导出 CSV">
+                <svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg>
+              </button>
+              <button id="btn-batch-delete" class="danger icon-btn" title="批量删除" aria-label="批量删除" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg>
+              </button>
+            </div>
+          </header>
+          <div class="toolbar">
+            <input id="q" type="search" placeholder="搜索标题 / 链接 / 货号 / 供应商" />
+            <input id="filter-supplier" type="search" placeholder="供应商名称 / 店铺" />
+            <select id="filter-platform">
+              <option value="">全部平台</option>
+              <option value="aliexpress">AliExpress</option>
+              <option value="alibaba">Alibaba</option>
+              <option value="1688">1688</option>
+            </select>
+            <select id="filter-status">
+              <option value="">全部状态</option>
+              <option value="draft">draft</option>
+              <option value="ready">ready</option>
+              <option value="synced">synced</option>
+              <option value="paused">paused</option>
+              <option value="error">error</option>
+            </select>
+            <button id="btn-search" class="secondary icon-btn" title="查询" aria-label="查询">
+              <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="col-check">
+                    <input type="checkbox" id="check-all-products" title="全选本页" />
+                  </th>
+                  <th class="col-product">商品</th>
+                  <th>一件价 / 最低价 / 售价</th>
+                  <th>MOQ</th>
+                  <th>库存</th>
+                  <th>状态</th>
+                  <th>同步</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="product-rows"></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <button id="prev-page" class="secondary icon-btn" title="上一页" aria-label="上一页">
+              <svg class="icon" aria-hidden="true"><use href="#icon-left"></use></svg>
+            </button>
+            <span id="page-info">1</span>
+            <button id="next-page" class="secondary icon-btn" title="下一页" aria-label="下一页">
+              <svg class="icon" aria-hidden="true"><use href="#icon-right"></use></svg>
+            </button>
+          </div>
+        </section>
+
+        <section id="tab-suppliers" class="tab">
+          <header class="page-head">
+            <div>
+              <h1>供应商</h1>
+              <p>维护供应商档案和详情去除规则；采集入库时会自动登记店铺，也可手工添加。</p>
+            </div>
+            <div class="actions">
+              <button id="btn-refresh-suppliers" class="secondary icon-btn" title="刷新" aria-label="刷新">
+                <svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+              </button>
+              <button id="btn-add-supplier" class="primary icon-btn" title="添加供应商" aria-label="添加供应商">
+                <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+              </button>
+            </div>
+          </header>
+          <div class="toolbar">
+            <input id="supplier-q" type="search" placeholder="搜索名称 / 店铺 / 子域名" />
+            <select id="supplier-platform">
+              <option value="">全部平台</option>
+              <option value="alibaba">Alibaba</option>
+              <option value="1688">1688</option>
+              <option value="aliexpress">AliExpress</option>
+            </select>
+            <button id="btn-search-suppliers" class="secondary icon-btn" title="查询" aria-label="查询">
+              <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>供应商</th>
+                  <th>平台</th>
+                  <th>店铺</th>
+                  <th>商品数</th>
+                  <th>更新</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="supplier-rows"></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <button id="supplier-prev-page" class="secondary icon-btn" title="上一页" aria-label="上一页">
+              <svg class="icon" aria-hidden="true"><use href="#icon-left"></use></svg>
+            </button>
+            <span id="supplier-page-info">1</span>
+            <button id="supplier-next-page" class="secondary icon-btn" title="下一页" aria-label="下一页">
+              <svg class="icon" aria-hidden="true"><use href="#icon-right"></use></svg>
+            </button>
+          </div>
+        </section>
+
+        <section id="tab-rules" class="tab">
+          <header class="page-head">
+            <div>
+              <h1>同步规则</h1>
+              <p>定价、运费、库存缓冲、价格/库存刷新周期。</p>
+            </div>
+            <div class="actions">
+              <button id="btn-save-rules" class="primary icon-btn" title="保存规则" aria-label="保存规则">
+                <svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>
+              </button>
+              <button id="btn-recalc" class="secondary icon-btn" title="按规则重算售价" aria-label="按规则重算售价">
+                <svg class="icon" aria-hidden="true"><use href="#icon-calc"></use></svg>
+              </button>
+            </div>
+          </header>
+          <form id="rules-form" class="form-grid">
+            <label>加价百分比 (%)<input name="markupPercent" type="number" step="0.1" /></label>
+            <label>固定加价<input name="fixedMarkup" type="number" step="0.01" /></label>
+            <label>运费<input name="shippingFee" type="number" step="0.01" /></label>
+            <label>运费模式
+              <select name="shippingMode">
+                <option value="add_to_price">计入售价</option>
+                <option value="separate">单独运费字段</option>
+                <option value="ignore">忽略</option>
+              </select>
+            </label>
+            <label>取整
+              <select name="roundMode">
+                <option value="none">不取整</option>
+                <option value="integer">向上取整</option>
+                <option value=".99">x.99</option>
+                <option value=".95">x.95</option>
+              </select>
+            </label>
+            <label>最低售价<input name="minSellPrice" type="number" step="0.01" /></label>
+            <label>定价基准
+              <select name="priceBasis">
+                <option value="unit">一件价</option>
+                <option value="min">最低价</option>
+              </select>
+            </label>
+            <label>库存预留（缓冲）<input name="stockBuffer" type="number" step="1" /></label>
+            <label>低库存阈值<input name="lowStockThreshold" type="number" step="1" /></label>
+            <label>售罄处理
+              <select name="outOfStockAction">
+                <option value="zero_stock">库存置 0</option>
+                <option value="pause">暂停</option>
+                <option value="draft">改草稿</option>
+              </select>
+            </label>
+            <label>价格刷新周期（小时）<input name="priceSyncHours" type="number" min="1" /></label>
+            <label>库存刷新周期（小时）<input name="stockSyncHours" type="number" min="1" /></label>
+            <label>采集默认状态
+              <select name="defaultCollectStatus">
+                <option value="ready">ready</option>
+                <option value="draft">draft</option>
+              </select>
+            </label>
+            <label class="check"><input name="autoRefreshEnabled" type="checkbox" /> 启用定期自动刷新</label>
+            <label class="check"><input name="autoPushMallOnChange" type="checkbox" /> 价格/库存变化后自动推商城</label>
+          </form>
+        </section>
+
+        <section id="tab-mall" class="tab">
+          <header class="page-head">
+            <div>
+              <h1>商城对接</h1>
+              <p>本地库确认后，再推送到你的商城 API。</p>
+            </div>
+            <div class="actions">
+              <button id="btn-save-mall" class="primary icon-btn" title="保存" aria-label="保存">
+                <svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>
+              </button>
+              <button id="btn-test-mall" class="secondary icon-btn" title="测试连接" aria-label="测试连接">
+                <svg class="icon" aria-hidden="true"><use href="#icon-plug"></use></svg>
+              </button>
+            </div>
+          </header>
+          <form id="mall-form" class="form-grid">
+            <label class="full">商城 API 根地址<input name="mallApiBaseUrl" type="url" placeholder="https://your-mall.com" /></label>
+            <label>导入路径<input name="mallSyncPath" type="text" placeholder="/api/products/import" /></label>
+            <label>更新路径<input name="mallUpdatePath" type="text" placeholder="/api/products/update" /></label>
+            <label class="full">商城 API Key<input name="mallApiKey" type="password" autocomplete="off" /></label>
+            <label class="full">本地库 API Key（保护后台，可选）<input name="apiKey" type="password" autocomplete="off" /></label>
+          </form>
+        </section>
+
+        <section id="tab-logs" class="tab">
+          <header class="page-head">
+            <div>
+              <h1>同步日志</h1>
+              <p>采集、价格、库存、商城推送记录。</p>
+            </div>
+            <button id="btn-refresh-logs" class="secondary icon-btn" title="刷新" aria-label="刷新">
+              <svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+            </button>
+          </header>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>类型</th>
+                  <th>结果</th>
+                  <th>说明</th>
+                  <th>商品 ID</th>
+                </tr>
+              </thead>
+              <tbody id="log-rows"></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <button id="log-prev-page" class="secondary icon-btn" title="上一页" aria-label="上一页">
+              <svg class="icon" aria-hidden="true"><use href="#icon-left"></use></svg>
+            </button>
+            <span id="log-page-info">1</span>
+            <button id="log-next-page" class="secondary icon-btn" title="下一页" aria-label="下一页">
+              <svg class="icon" aria-hidden="true"><use href="#icon-right"></use></svg>
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="detail-dialog">
+      <form method="dialog" class="dialog-card">
+        <header>
+          <h2 id="detail-title">商品详情</h2>
+          <button value="cancel" formnovalidate class="secondary icon-btn" title="关闭" aria-label="关闭">
+            <svg class="icon" aria-hidden="true"><use href="#icon-x"></use></svg>
+          </button>
+        </header>
+        <div id="detail-body"></div>
+        <footer class="actions">
+          <button type="button" id="detail-delete" class="danger icon-btn" title="删除" aria-label="删除">
+            <svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg>
+          </button>
+          <button type="button" id="detail-refresh" class="secondary icon-btn" title="刷新价格库存" aria-label="刷新价格库存">
+            <svg class="icon" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+          </button>
+          <button type="button" id="detail-push" class="primary icon-btn" title="推送到商城" aria-label="推送到商城">
+            <svg class="icon" aria-hidden="true"><use href="#icon-upload"></use></svg>
+          </button>
+          <button type="button" id="detail-save" class="primary icon-btn" title="保存修改" aria-label="保存修改">
+            <svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>
+          </button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog id="supplier-dialog">
+      <form method="dialog" class="dialog-card" id="supplier-form">
+        <header>
+          <h2 id="supplier-dialog-title">添加供应商</h2>
+          <button value="cancel" formnovalidate class="secondary icon-btn" title="关闭" aria-label="关闭">
+            <svg class="icon" aria-hidden="true"><use href="#icon-x"></use></svg>
+          </button>
+        </header>
+        <div class="form-grid supplier-form-grid">
+          <label class="full">供应商名称<input name="name" required placeholder="例如 Ningbo Allmatch Trading Co., Ltd." /></label>
+          <label>平台
+            <select name="platform">
+              <option value="alibaba">Alibaba</option>
+              <option value="1688">1688</option>
+              <option value="aliexpress">AliExpress</option>
+            </select>
+          </label>
+          <label>店铺子域名<input name="subdomain" placeholder="allmatch" /></label>
+          <label class="full">店铺链接<input name="shop_url" type="url" placeholder="https://allmatch.en.alibaba.com/" /></label>
+          <label>平台供应商 ID<input name="source_id" placeholder="可选" /></label>
+          <label class="full">备注<textarea name="notes" rows="2"></textarea></label>
+          <label class="full">详情去除正则
+            <textarea name="detail_patterns" rows="5" placeholder="每行一条正则，匹配到的内容会被去掉。例如：&#10;&lt;img\\b[^&gt;]*H9b7cd37d7e244e99b08997d45ae3d5f1r[^&gt;]*&gt;[\\s\\S]*&#10;&lt;h3&gt;\\s*FAQ\\s*&lt;/h3&gt;[\\s\\S]*"></textarea>
+            <span class="field-hint">每行一条正则，保存后应用到该供应商全部商品详情。匹配本地详情图时，也会按对应远程图片链接匹配。可用 /pattern/flags 写法。</span>
+          </label>
+        </div>
+        <footer class="actions">
+          <button value="cancel" formnovalidate class="secondary icon-btn" title="取消" aria-label="取消">
+            <svg class="icon" aria-hidden="true"><use href="#icon-x"></use></svg>
+          </button>
+          <button type="button" id="supplier-save" class="primary icon-btn" title="保存" aria-label="保存">
+            <svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>
+          </button>
+        </footer>
+      </form>
+    </dialog>
+
+    <div id="toast"></div>
+    <script src="/app.js"></script>
+  </body>
+</html>

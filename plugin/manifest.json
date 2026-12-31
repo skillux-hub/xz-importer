@@ -1,0 +1,96 @@
+{
+  "manifest_version": 3,
+  "name": "Xuzhi Importer",
+  "version": "1.6.19",
+  "description": "采集 1688 / Alibaba / AliExpress 商品到本地库，支持供应商店铺导出，再按规则同步价格库存并推送商城。",
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "assets/icons/16.png",
+      "48": "assets/icons/48.png",
+      "128": "assets/icons/128.png"
+    },
+    "default_title": "Xuzhi Importer"
+  },
+  "icons": {
+    "16": "assets/icons/16.png",
+    "48": "assets/icons/48.png",
+    "128": "assets/icons/128.png"
+  },
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "options_page": "options/options.html",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "notifications",
+    "alarms"
+  ],
+  "host_permissions": [
+    "*://*.1688.com/*",
+    "*://*.alibaba.com/*",
+    "*://*.aliexpress.com/*",
+    "*://*.aliexpress.us/*",
+    "*://*.aliexpress.ru/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.1688.com/*",
+        "*://*.alibaba.com/*",
+        "*://*.aliexpress.com/*",
+        "*://*.aliexpress.us/*",
+        "*://*.aliexpress.ru/*"
+      ],
+      "js": ["content/early-inject.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://*.1688.com/*",
+        "*://*.alibaba.com/*",
+        "*://*.aliexpress.com/*",
+        "*://*.aliexpress.us/*",
+        "*://*.aliexpress.ru/*"
+      ],
+      "js": [
+        "shared/platforms.js",
+        "shared/batch-queue.js",
+        "shared/alibaba-shop.js",
+        "content/page-bridge.js",
+        "content/extractors.js",
+        "content/batch-panel.js",
+        "content/inject-buttons.js",
+        "content/supplier-export.js",
+        "content/content.js"
+      ],
+      "css": [
+        "content/inject-buttons.css",
+        "content/supplier-export.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/icons/*.png",
+        "content/page-inject.js",
+        "content/network-hook.js"
+      ],
+      "matches": [
+        "*://*.1688.com/*",
+        "*://*.alibaba.com/*",
+        "*://*.aliexpress.com/*",
+        "*://*.aliexpress.us/*",
+        "*://*.aliexpress.ru/*"
+      ]
+    }
+  ]
+}
